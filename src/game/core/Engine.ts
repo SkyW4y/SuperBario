@@ -3,51 +3,70 @@
 // ****************************************
 
 import { Renderer } from '../renderer/Renderer';
+import { PlayingState } from '../states/PlayingState';
+import { EngineConfig } from './Config';
+import { GameState } from './GameState';
+import { inputManager } from './systems/InputManager';
 
-export interface EngineConfig {
-    width: number;
-    height: number;
-    backgroundColor?: number;
-}
 
 export class GameEngine {
     private renderer: Renderer;
     private canvas: HTMLCanvasElement;
-    private config: EngineConfig;
   
     // Фиксированный шаг времени
     private readonly TIME_PER_FRAME = 1 / 60;
     private timeAccumulator = 0;
     private lastTime = 0;
+    private states : GameState[] = [];
   
-    constructor(canvas: HTMLCanvasElement, config: EngineConfig) {
+    constructor(canvas: HTMLCanvasElement) {
         this.canvas = canvas;
-        this.config = config;
         this.renderer = new Renderer();
     }
   
     public async start(): Promise<void> {
+        
+
         await this.renderer.init({
             canvas: this.canvas,
-            width: this.config.width,
-            height: this.config.height,
-            backgroundColor: this.config.backgroundColor ?? 0x5c94fc,
+            width: EngineConfig.FIRST_START_RESOLUTION.x,
+            height: EngineConfig.FIRST_START_RESOLUTION.y,
+            backgroundColor: EngineConfig.BACKGROUND_COLOR,
         });
-    
-        await this.loadAssets();
+        
+        
+        inputManager.init();
+        const newState = new PlayingState(); // Хотя логично let, но че сказать - js)
+        
+        await newState.loadState();
+        await this.pushState(newState);
         
         this.renderer.ticker.autoStart = false;
         this.renderer.ticker.stop();
         
         this.lastTime = performance.now();
-        this.renderer.ticker.add(this.fixedStepGameLoop.bind(this));
+        this.renderer.ticker.add(this.fixedStepGameLoop, this);
         this.renderer.ticker.start();
         
         console.log('Engine started!');
     }
 
-    private async loadAssets(): Promise<void> {
-        
+    private async pushState(state : GameState): Promise<void> {
+        this.states.push(state);
+    }
+    private popState() : void {
+        if (this.states.length !== 0) {
+            this.states.at(-1)?.exitState();
+            this.states.pop();
+        }
+    }
+    private destroyStates() : void {
+        if (this.states.length !== 0) {
+            for(const state of this.states) {
+                state.exitState();
+            }
+            this.states = [];
+        }
     }
 
     private fixedStepGameLoop(): void {
@@ -68,13 +87,26 @@ export class GameEngine {
     }
   
     private update(deltaTime: number): void {    
-        const a = 10;
-        console.log(a + deltaTime);
+        if(this.states.length === 0 || !this.states.at(-1)?.getAlive()) {
+            console.log('состояние пустое')
+            return;
+        }
+        this.states.at(-1)?.update(deltaTime);
+        inputManager.clearBuffer();
     }
   
     public stop(): void {
-        this.renderer.ticker.stop();
-        this.renderer.ticker.destroy();
-        this.renderer.destroy();
+        try {
+            this.renderer.ticker.stop();
+            this.destroyStates();
+        }
+        catch {
+            console.error(Error); // Временная заглушка
+        }
+        finally {
+            inputManager.destroy();
+            this.renderer.ticker.remove(this.fixedStepGameLoop, this)
+            this.renderer.destroy();
+        }
     }
 }
