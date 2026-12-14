@@ -1,78 +1,42 @@
-# Super Mario Clone
+# SuperBario
 
-Учебный проект: мини-платформер на React + TypeScript + PixiJS
+Платформер на React + TypeScript + PixiJS.
 
 ## Технологии
 
-- React + TypeScript
-- PixiJS (рендеринг)
+- React 19 + TypeScript
+- PixiJS 8 + pixi-tiledmap
 - Howler.js (аудио)
-- Vite (сборка)
+- Vite
 
-## Установка
+## Запуск
 
 ```bash
 npm install
+npm run dev
 ```
 
-## Структура проекта(на рассмотрении)
+Сборка: `npm run build`, линтер: `npm run lint`.
+
+## Структура проекта
 
 ```text
-super-mario-clone/
-├── node_modules/              
-├── public/                    # Статические файлы (favicon, index.html)
-│   └── assets/                # Игровые ресурсы
-│       ├── sprites/           # Спрайт-листы (mario.png, goomba.png)
-│       ├── audio/             # Звуки (jump.mp3, coin.mp3)
-│       └── levels/            # JSON файлы уровней (level1.json)
-├── src/
-│   ├── game/                  # 🎮 GAME ENGINE (чистый TS + PixiJS)
-│   │   ├── engine/            # Ядро движка
-│   │   │   ├── GameEngine.ts  # Главный класс движка
-│   │   │   ├── GameLoop.ts    # requestAnimationFrame логика
-│   │   │   └── SceneManager.ts # Управление сценами/уровнями
-│   │   ├── entities/          # Игровые объекты
-│   │   │   ├── Entity.ts      # Базовый класс
-│   │   │   ├── Player.ts      # Марио
-│   │   │   ├── Enemy.ts       # Гумба
-│   │   │   └── Platform.ts    # Кирпичи, земля
-│   │   ├── physics/           # Физика и коллизии
-│   │   │   ├── PhysicsSystem.ts
-│   │   │   └── CollisionDetector.ts
-│   │   ├── input/             # Обработка ввода
-│   │   │   └── InputManager.ts
-│   │   └── renderer/          # PixiJS обертка
-│   │       └── PixiRenderer.ts
-│   │
-│   ├── ui/                    # 🎨 REACT UI
-│   │   ├── components/        # React компоненты
-│   │   │   ├── MainMenu.tsx
-│   │   │   ├── GameCanvas.tsx # Компонент с <canvas>
-│   │   │   ├── HUD.tsx        # Счетчик монет, жизни
-│   │   │   └── GameOver.tsx
-│   │   ├── hooks/             # Кастомные хуки
-│   │   │   └── useGameEvents.ts # Подписка на события движка
-│   │   └── App.tsx            # Главный компонент React
-│   │
-│   ├── shared/                # 🔗 ОБЩЕЕ (связь между game и ui)
-│   │   ├── events/            # Event Bus
-│   │   │   ├── EventBus.ts
-│   │   │   └── EventTypes.ts  # Типы событий (COIN_COLLECTED, etc.)
-│   │   ├── types/             # Общие TypeScript типы
-│   │   │   ├── IEntity.ts
-│   │   │   ├── ILevel.ts
-│   │   │   └── GameEvents.ts
-│   │   └── constants/         # Константы
-│   │       └── gameConfig.ts  # Гравитация, скорость, размеры
-│   │
-│   ├── audio/                 # 🔊 АУДИО МЕНЕДЖЕР
-│   │   └── AudioManager.ts    # Howler.js или Web Audio API
-│   │
-│   ├── index.tsx              # Точка входа React
-│   └── index.css              # Глобальные стили
-│
-├── package.json
-├── tsconfig.json
-├── vite.config.ts             # Или webpack.config.js
-└── README.md
+public/assets/          # Спрайты, тайлсеты, уровни (.tmj)
+src/
+├── main.tsx            # Точка входа
+├── game/               # Игровой движок (чистый TS + PixiJS)
+│   ├── core/           # Engine, GameState, Config, Vector2
+│   │   └── systems/    # AssetManager, Camera, EventBus, InputManager
+│   ├── managers/       # LevelManager
+│   ├── objects/        # Entity, Player, Mob, Coin
+│   │   └── animation/  # Animator, AnimationConfig
+│   ├── renderer/       # Renderer (обертка PixiJS)
+│   ├── states/         # PlayingState
+│   └── world/          # Level, LevelLoader (Tiled)
+└── ui/                 # React-слой
+    ├── App.tsx
+    ├── components/     # GameCanvas, Hud
+    └── hooks/          # useGameEvent (подписка на EventBus)
 ```
+
+Движок не знает про React: игра пишется в `canvas`, UI получает события через `EventBus`.
