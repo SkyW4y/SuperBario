@@ -1,4 +1,4 @@
-import { Container, Graphics } from "pixi.js";
+import { Container } from "pixi.js";
 import { Camera } from "../core/systems/Camera";
 import { Player } from "../objects/Player";
 import { Mob } from "../objects/Mob";
@@ -9,13 +9,15 @@ import { eventBus } from "../core/systems/EventBus";
 import { overlaps } from "../objects/Entity";
 import { GameState } from "../core/GameState";
 import { PHYSICS } from "../core/Config";
+import { Coin } from "../objects/Coin";
 
 export class PlayingState extends GameState {
+    private readonly stage: Container;
     private world = new Container();
     private camera!: Camera;
     private player!: Player;
     private mobs: Mob[] = [];
-    private coinViews: Graphics[] = [];
+    private coins: Coin[] = []; 
     private entities!: LevelEntities;
 
     private mapContainer: TiledMap | null = null;
@@ -27,8 +29,9 @@ export class PlayingState extends GameState {
     private readonly levelNames = ['level1', 'level2', 'level3'];
     
 
-    constructor(private stage : Container, startIndex = 0) {
+    constructor(stage: Container, startIndex = 0) {
         super();
+        this.stage = stage;
         this.levelIndex = startIndex;
     }
 
@@ -48,8 +51,9 @@ export class PlayingState extends GameState {
         try {
             this.mobs.forEach(m => m.destroy());
             this.mobs = [];
-            this.coinViews.forEach(c => { if (!c.destroyed) c.destroy(); });
-            this.coinViews = [];
+            this.coins.forEach(c => c.destroy());
+            this.coins = [];
+            
             if (this.mapContainer) this.world.removeChild(this.mapContainer);
 
             const asset = await assetManager.loadMap(name);
@@ -75,9 +79,9 @@ export class PlayingState extends GameState {
                 this.mobs.push(mob);
             }
             for (const c of this.entities.coins) {
-                const g = new Graphics().rect(c.x, c.y, 16, 16).fill(0xf1c40f);
-                this.world.addChild(g);
-                this.coinViews.push(g);
+                const coin = new Coin(c.x, c.y);
+                coin.spawn(this.world);
+                this.coins.push(coin);
             }
 
             eventBus.emit('LEVEL_CHANGED', { name, index: index + 1 });
@@ -97,14 +101,18 @@ export class PlayingState extends GameState {
             dt
         );
 
-        for (const mob of this.mobs) {
+        for (let i = this.mobs.length - 1; i >= 0; i--) {
+            const mob = this.mobs[i];
             mob.update(dt);
+            if (!mob.getAlive()) { // анимация смерти доиграла — убрать из списка
+                this.mobs.splice(i, 1);
+                continue;
+            }
             
             const result = mob.checkPlayer(this.player);
             if (result === 'stomp') {
                 this.player.velocity.y = -PHYSICS.JUMP_SPEED * 0.7;
-                mob.destroy();
-                this.mobs.splice(this.mobs.indexOf(mob), 1);
+                mob.die(); // проиграть анимацию смерти; destroy — по её завершении
                 this.score += 100;
                 eventBus.emit('SCORE_CHANGED', { score: this.score });
             } else if (result === 'hurt') {
@@ -117,15 +125,12 @@ export class PlayingState extends GameState {
             }
         }
 
-        for (let i = this.coinViews.length - 1; i >= 0; i--) {
-            const coinView = this.coinViews[i];
-            const coinData = this.entities.coins[i];
-            const coinBounds = { x: coinData.x, y: coinData.y, w: 16, h: 16 };
-            
-            if (overlaps(this.player.bounds, coinBounds)) {
-                if (!coinView.destroyed) coinView.destroy();
-                this.coinViews.splice(i, 1);
-                this.entities.coins.splice(i, 1);
+        for (let i = this.coins.length - 1; i >= 0; i--) {
+            const coin = this.coins[i];
+            coin.update(dt);
+            if (overlaps(this.player.bounds, coin.bounds)) {
+                coin.destroy();
+                this.coins.splice(i, 1);
                 this.score += 50;
                 eventBus.emit('SCORE_CHANGED', { score: this.score });
             }
@@ -149,7 +154,8 @@ export class PlayingState extends GameState {
 
     public exitState(): void {
         this.mobs.forEach(m => m.destroy());
-        this.coinViews.forEach(c => { if (!c.destroyed) c.destroy(); });
+        this.coins.forEach(c => c.destroy());
+        this.coins = [];
         this.player?.destroy();
         if (this.mapContainer) this.world.removeChild(this.mapContainer);
         this.world.destroy({ children: true });

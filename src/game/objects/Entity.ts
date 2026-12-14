@@ -1,5 +1,6 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { Vec2 } from '../core/Vector2';
+import type { Animator } from './animation/Animator';
 
 export abstract class Entity {
     public readonly position: Vec2;
@@ -8,6 +9,7 @@ export abstract class Entity {
     public height: number;
 
     protected view: Container;
+    protected animator: Animator | null = null;
     private alive = false;
 
     constructor(x: number, y: number, w: number, h: number) {
