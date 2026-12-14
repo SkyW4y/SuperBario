@@ -1,0 +1,99 @@
+:root {
+    --bg-dark: #0b0b12;
+    --panel: #14141f;
+    --panel-hover: #1f1f30;
+    --accent: #ffd23f;
+    --accent-2: #ff5d5d;
+    --muted: #9aa0b5;
+    --text: #f2f2f2;
+    --pixel-font: 'Courier New', 'Consolas', 'DejaVu Sans Mono', monospace;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+}
+
+body {
+    background: var(--bg-dark);
+    color: var(--text);
+    font-family: var(--pixel-font);
+    overflow: hidden;
+}
+
+.app {
+    width: 100%;
+    height: 100%;
+}
+
+.fullscreen-bg {
+    position: fixed;
+    inset: 0;
+    background-color: var(--bg-dark);
+    background-image:
+        url('/assets/menu-bg.png'),
+        radial-gradient(circle at 50% 25%, #23234a 0%, #12121f 55%, #07070d 100%);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    image-rendering: pixelated;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+}
+
+.game-shell {
+    position: fixed;
+    inset: 0;
+    background: var(--bg-dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.canvas-frame {
+    position: relative;
+    width: min(100%, 1280px, calc(100vh * 16 / 9));
+    aspect-ratio: 16 / 9;
+}
+
+.canvas-holder {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+}
+
+.game-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: 1280px;
+    max-height: 720px;
+    object-fit: contain;
+    image-rendering: pixelated;
+    background: #000;
+}
+
+.scanlines {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.16) 3px,
+        rgba(0, 0, 0, 0.16) 4px
+    );
+}

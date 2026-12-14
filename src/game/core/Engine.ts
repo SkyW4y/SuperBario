@@ -23,7 +23,7 @@ export class GameEngine {
         this.renderer = new Renderer();
     }
   
-    public async start(): Promise<void> {
+    public async start(levelIndex = 0): Promise<void> {
         await this.renderer.init({
             canvas: this.canvas,
             width: EngineConfig.FIRST_START_RESOLUTION.x,
@@ -32,7 +32,7 @@ export class GameEngine {
         });
         
         inputManager.init();
-        this.currentState = new PlayingState(this.renderer.stage);
+        this.currentState = new PlayingState(this.renderer.stage, levelIndex);
         
         if (this.currentState) {
             await this.currentState.loadState();

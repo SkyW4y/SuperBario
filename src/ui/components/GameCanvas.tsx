@@ -1,77 +1,97 @@
 import { useEffect, useRef, useState } from 'react';
 import { GameEngine } from '../../game/core/Engine';
+import { eventBus } from '../../game/core/systems/EventBus';
 
 interface GameCanvasProps {
     width?: number;
     height?: number;
+    startLevel?: number;
     onEngineReady?: () => void;
+    onError?: (message: string) => void;
 }
 
-export function GameCanvas({ 
-    width = 800, 
-    height = 600, 
-    onEngineReady 
+export function GameCanvas({
+    width = 1280,
+    height = 720,
+    startLevel = 0,
+    onEngineReady,
+    onError,
 }: GameCanvasProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const engineRef = useRef<GameEngine | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
+    const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    // Колбэки через ref
+    const readyRef = useRef(onEngineReady);
+    const errorRef = useRef(onError);
+
     useEffect(() => {
+        readyRef.current = onEngineReady;
+        errorRef.current = onError;
+    }, [onEngineReady, onError]);
+
+    useEffect(() => {
+        let cancelled = false;
+
         const initGame = async () => {
-        if (!canvasRef.current) {
-            setError("Canvas element not found");
-            return;
-        }
+            if (!canvasRef.current) {
+                const message = 'Canvas element not found';
+                setError(message);
+                errorRef.current?.(message);
+                return;
+            }
 
-        try {
-            setIsLoading(true);
-            setError(null);
-            
-            engineRef.current = new GameEngine(canvasRef.current);
+            try {
+                setError(null);
+                const engine = new GameEngine(canvasRef.current);
+                engineRef.current = engine;
 
-            await engineRef.current.start();
-            
-            setIsLoading(false);
-            onEngineReady?.();
-            
-        } catch (err) {
-            console.error("Failed to start game engine:", err);
-            setError(err instanceof Error ? err.message : "Unknown error");
-            setIsLoading(false);
-        }
+                await engine.start(startLevel);
+
+                if (cancelled) {
+                    // Размонтирование во время async-старта
+                    try { engine.stop(); } catch { /* движок уже остановлен */ }
+                    return;
+                }
+
+                setLoading(false);
+                readyRef.current?.();
+            } catch (err) {
+                console.error('Failed to start game engine:', err);
+                if (cancelled) return;
+                const message = err instanceof Error ? err.message : 'Unknown error';
+                setError(message);
+                errorRef.current?.(message);
+            }
         };
 
-        initGame();
+        void initGame();
 
         return () => {
-        if (engineRef.current) {
-            console.log("Unmounting: stopping game engine...");
-            engineRef.current.stop();
+            cancelled = true;
+            const engine = engineRef.current;
             engineRef.current = null;
-        }
+            try {
+                engine?.stop();
+            } catch (err) {
+                console.error('Error while stopping game engine:', err);
+            }
+            eventBus.clear();
         };
-    }, [width, height, onEngineReady]);
+    }, [startLevel]);
 
     return (
-        <div style={{ position: 'relative', width, height }}>
-        <canvas 
-            ref={canvasRef} 
-            width={width} 
-            height={height}
-            style={{ display: 'block', border: '2px solid #333' }}
-        />
-        
-        {(isLoading || error) && (
-            <div style={{ 
-            position: 'absolute', 
-            top: 0, left: 0, width: '100%', height: '100%', 
-            display: 'flex', alignItems: 'center', justifyContent: 'center', 
-            background: 'rgba(0,0,0,0.7)', color: 'white', fontSize: '20px' 
-            }}>
-            {error ? `Error: ${error}` : 'Loading Game Engine...'}
-            </div>
-        )}
+        <div className="canvas-holder">
+            <canvas ref={canvasRef} width={width} height={height} className="game-canvas" />
+
+            {(loading || error) && (
+                <div className="frame-overlay engine-overlay">
+                    <p className="overlay-text">
+                        {error ? `Ошибка движка: ${error}` : 'Инициализация движка…'}
+                    </p>
+                </div>
+            )}
         </div>
     );
 }

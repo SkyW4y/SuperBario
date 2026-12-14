@@ -6,10 +6,11 @@
 export interface GameEventMap {
     SCORE_CHANGED:  { score: number };
     HP_CHANGED:     { hp: number };
+    COINS_CHANGED:  { collected: number; total: number };
     LEVEL_CHANGED:  { name: string; index: number };
     LEVEL_LOADING:  { name: string };
     GAME_OVER:      { score: number };
-    GAME_WON:       { score: number };
+    LEVEL_COMPLETE: { level: number; score: number; coins: { collected: number; total: number }; hp: number };
 }
 
 export type EventName = keyof GameEventMap;

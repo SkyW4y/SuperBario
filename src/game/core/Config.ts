@@ -9,7 +9,7 @@ export interface EngineConfigType {
 
 export const EngineConfig : EngineConfigType = {
     ASSETS_PATH: "",
-    FIRST_START_RESOLUTION: new Vec2(800, 600),
+    FIRST_START_RESOLUTION: new Vec2(1280, 720),
     RENDERER: 'PIXIv8',
     BACKGROUND_COLOR: 0x5c94fc
 }

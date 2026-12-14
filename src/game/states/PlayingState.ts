@@ -8,7 +8,7 @@ import { assetManager } from "../core/systems/AssetManager";
 import { eventBus } from "../core/systems/EventBus";
 import { overlaps } from "../objects/Entity";
 import { GameState } from "../core/GameState";
-import { PHYSICS } from "../core/Config";
+import { EngineConfig, PHYSICS } from "../core/Config";
 import { Coin } from "../objects/Coin";
 
 export class PlayingState extends GameState {
@@ -23,9 +23,12 @@ export class PlayingState extends GameState {
     private mapContainer: TiledMap | null = null;
     private levelIndex = 0;
     private score = 0;
+    private coinsCollected = 0;
+    private coinsTotal = 0;
 
     private loading = false;        // защита от update во время await
-    private pendingLevel: number | null = null;
+    private dead = false;           // смерть (дно карты / hp 0) — мир замораживается
+    private completed = false;      // триггер goal достигнут — уровень пройден
     private readonly levelNames = ['level1', 'level2', 'level3'];
     
 
@@ -37,7 +40,11 @@ export class PlayingState extends GameState {
 
     public async loadState(): Promise<void> {
         this.stage.addChild(this.world);
-        this.camera = new Camera(this.world, 800, 600);
+        this.camera = new Camera(
+            this.world,
+            EngineConfig.FIRST_START_RESOLUTION.x,
+            EngineConfig.FIRST_START_RESOLUTION.y
+        );
         this.player = new Player(0, 0);
         this.player.spawn(this.world);
         await this.loadLevel(this.levelIndex);
@@ -84,9 +91,15 @@ export class PlayingState extends GameState {
                 this.coins.push(coin);
             }
 
+            this.coinsCollected = 0;
+            this.coinsTotal = this.coins.length;
+            this.dead = false;
+            this.completed = false;
+
             eventBus.emit('LEVEL_CHANGED', { name, index: index + 1 });
             eventBus.emit('SCORE_CHANGED', { score: this.score });
             eventBus.emit('HP_CHANGED', { hp: this.player.hp });
+            eventBus.emit('COINS_CHANGED', { collected: this.coinsCollected, total: this.coinsTotal });
         } finally {
             this.loading = false;
         }
@@ -94,6 +107,18 @@ export class PlayingState extends GameState {
 
     public update(dt: number): void {
         if (this.loading) return;
+
+        // Смерть при достижении дна карты
+        if (!this.dead && this.player.position.y >= this.entities.worldHeight) {
+            this.dead = true;
+            this.player.hp = 0;
+            eventBus.emit('HP_CHANGED', { hp: this.player.hp });
+            eventBus.emit('GAME_OVER', { score: this.score });
+        }
+
+        // После смерти/прохождения уровня мир замораживается
+        if (this.dead || this.completed) return;
+
         this.player.update(dt);
         this.camera.follow(
             this.player.position.x + this.player.width / 2,
@@ -104,7 +129,7 @@ export class PlayingState extends GameState {
         for (let i = this.mobs.length - 1; i >= 0; i--) {
             const mob = this.mobs[i];
             mob.update(dt);
-            if (!mob.getAlive()) { // анимация смерти доиграла — убрать из списка
+            if (!mob.getAlive()) {
                 this.mobs.splice(i, 1);
                 continue;
             }
@@ -112,13 +137,14 @@ export class PlayingState extends GameState {
             const result = mob.checkPlayer(this.player);
             if (result === 'stomp') {
                 this.player.velocity.y = -PHYSICS.JUMP_SPEED * 0.7;
-                mob.die(); // проиграть анимацию смерти; destroy — по её завершении
+                mob.die();
                 this.score += 100;
                 eventBus.emit('SCORE_CHANGED', { score: this.score });
             } else if (result === 'hurt') {
                 if (this.player.takeDamage(1)) {
                     eventBus.emit('HP_CHANGED', { hp: this.player.hp });
                     if (this.player.hp <= 0) {
+                        this.dead = true;
                         eventBus.emit('GAME_OVER', { score: this.score });
                     }
                 }
@@ -132,23 +158,20 @@ export class PlayingState extends GameState {
                 coin.destroy();
                 this.coins.splice(i, 1);
                 this.score += 50;
+                this.coinsCollected++;
                 eventBus.emit('SCORE_CHANGED', { score: this.score });
+                eventBus.emit('COINS_CHANGED', { collected: this.coinsCollected, total: this.coinsTotal });
             }
         }
 
-        if (this.pendingLevel === null && overlaps(this.player.bounds, this.entities.goal)) {
-            this.pendingLevel = this.levelIndex + 1;
-        }
-
-        if (this.pendingLevel !== null) {
-            const next = this.pendingLevel;
-            this.pendingLevel = null;
-            if (next >= this.levelNames.length) {
-                eventBus.emit('GAME_WON', { score: this.score });
-            } else {
-                this.levelIndex = next;
-                void this.loadLevel(next);
-            }
+        if (overlaps(this.player.bounds, this.entities.goal)) {
+            this.completed = true;
+            eventBus.emit('LEVEL_COMPLETE', {
+                level: this.levelIndex + 1,
+                score: this.score,
+                coins: { collected: this.coinsCollected, total: this.coinsTotal },
+                hp: this.player.hp,
+            });
         }
     }
 
