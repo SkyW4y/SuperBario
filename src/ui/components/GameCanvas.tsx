@@ -28,11 +28,7 @@ export function GameCanvas({
             setIsLoading(true);
             setError(null);
             
-            engineRef.current = new GameEngine(canvasRef.current, {
-                width,
-                height,
-                backgroundColor: 0x5c94fc,
-            });
+            engineRef.current = new GameEngine(canvasRef.current);
 
             await engineRef.current.start();
             

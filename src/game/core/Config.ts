@@ -13,3 +13,11 @@ export const EngineConfig : EngineConfigType = {
     RENDERER: 'PIXIv8',
     BACKGROUND_COLOR: 0x5c94fc
 }
+export const PHYSICS = {
+    GRAVITY: 1800,        // px/сек²
+    JUMP_SPEED: 620,      // px/сек
+    MOVE_SPEED: 220,
+    MAX_FALL: 900,
+    MOB_SPEED: 70,
+    INVULN_STEPS: 90,     // 1.5 сек при 60 шагах/сек
+};

@@ -1,6 +1,6 @@
 export abstract class GameState {
     // TODO: доедалать гуард
-    private isAlive = true; 
+    private isAlive = true;
 
     public abstract loadState() : Promise<void>;
     public abstract update(deltaTime : number) : void;
@@ -8,5 +8,9 @@ export abstract class GameState {
     
     public getAlive() : boolean {
         return this.isAlive;
+    }
+    
+    public setAlive(alive: boolean): void {
+        this.isAlive = alive;
     }
 }

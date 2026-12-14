@@ -1,34 +1,63 @@
-import { Assets, Texture } from "pixi.js";
+import { Assets, Texture, extensions } from 'pixi.js';
+import { tiledMapLoader, type TiledMap, type TiledMapAsset } from 'pixi-tiledmap';
 
-export class AssetManager {
-    public async mock() : Promise<void> {
-        console.log('mock');
-        await setInterval(() => {}, 1000);
+extensions.add(tiledMapLoader);
+
+class AssetManager {
+    private maps = new Map<string, TiledMapAsset>();
+    private mapLoading = new Map<string, Promise<TiledMapAsset>>();
+    private textures = new Map<string, Texture>();
+    private readonly fallback = Texture.EMPTY;
+
+    public async loadMap(name: string): Promise<TiledMapAsset> {
+        const cached = this.maps.get(name);
+        if (cached) return cached;
+
+        const inflight = this.mapLoading.get(name);
+        if (inflight) return inflight;
+
+        const url = `/assets/levels/${name}.tmj`;
+        const promise = Assets.load<TiledMapAsset>(url)
+            .then(asset => {
+                this.maps.set(name, asset);
+                this.mapLoading.delete(name);
+                return asset;
+            })
+            .catch(err => {
+                this.mapLoading.delete(name);
+                throw new Error(`Failed to load map "${name}"`, { cause: err });
+            });
+
+        this.mapLoading.set(name, promise);
+        return promise;
     }
 
-    private mock_tex = Texture.EMPTY; // Или кастомную, но эта побезопаснее)
-    private textures = new Map<string, Texture>;
-    
-    public async getTexture(url : string, critical = false) : Promise<Texture> {
-        if (this.textures.has(url)) {
-            return this.textures.get(url) ?? this.mock_tex ;
-        }
-        else {
-            try {
-                const tex = await Assets.load<Texture>(url);
-                this.textures.set(url, tex);
-                return tex;
-            } catch (err){
-                if (critical) {
-                    throw new Error(`Failed to load critical asset: ${url}`, {cause: err}); 
-                }
-                console.warn(`Texture from path: ${url} not found.`);
-                // ДОП: можно сделать кэширование заглушки, подумаю 
-                return this.mock_tex;
-            }
-            
-        }
+    public getMap(name: string): TiledMap {
+        const asset = this.maps.get(name);
+        if (!asset) throw new Error(`Map "${name}" not loaded`);
+        return asset.container;
+    }
 
+    public async getTexture(url: string, critical = false): Promise<Texture> {
+        const cached = this.textures.get(url);
+        if (cached) return cached;
+
+        try {
+            const tex = await Assets.load<Texture>(url);
+            tex.source.scaleMode = 'nearest';
+            this.textures.set(url, tex);
+            return tex;
+        } catch (err) {
+            if (critical) throw new Error(`Failed to load critical asset: ${url}`, { cause: err });
+            console.warn(`[AssetManager] texture not found: ${url}`);
+            return this.fallback;
+        }
+    }
+
+    public clear(): void {
+        this.maps.clear();
+        this.mapLoading.clear();
+        this.textures.clear();
     }
 }
 
